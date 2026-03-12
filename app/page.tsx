@@ -4,11 +4,19 @@ import { useState, useRef } from "react";
 
 type Status = "idle" | "loading" | "done" | "error";
 
+interface Progress {
+  current: number;
+  total: number;
+  url: string;
+  statusMsg: string;
+}
+
 export default function Home() {
   const [url, setUrl] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [filename, setFilename] = useState("");
+  const [progress, setProgress] = useState<Progress>({ current: 0, total: 0, url: "", statusMsg: "" });
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -18,6 +26,7 @@ export default function Home() {
     setStatus("loading");
     setErrorMsg("");
     setFilename("");
+    setProgress({ current: 0, total: 0, url: "", statusMsg: "Connecting…" });
 
     try {
       const resp = await fetch("/api/scrape", {
@@ -26,25 +35,50 @@ export default function Home() {
         body: JSON.stringify({ url: url.trim() }),
       });
 
-      if (!resp.ok) {
-        const json = await resp.json().catch(() => ({}));
-        throw new Error(json.error || `Request failed (${resp.status})`);
+      if (!resp.ok || !resp.body) {
+        throw new Error(`Request failed (${resp.status})`);
       }
 
-      const blob = await resp.blob();
-      const disposition = resp.headers.get("Content-Disposition") ?? "";
-      const nameMatch = disposition.match(/filename="(.+?)"/);
-      const fname = nameMatch?.[1] ?? "scraped-site.zip";
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      const objUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objUrl;
-      a.download = fname;
-      a.click();
-      URL.revokeObjectURL(objUrl);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
 
-      setFilename(fname);
-      setStatus("done");
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const event = JSON.parse(line.slice(6));
+
+          if (event.type === "status") {
+            setProgress((p) => ({ ...p, statusMsg: event.message }));
+          } else if (event.type === "total") {
+            setProgress((p) => ({ ...p, total: event.count, statusMsg: `Found ${event.count} page(s)…` }));
+          } else if (event.type === "progress") {
+            setProgress({ current: event.current, total: event.total, url: event.url, statusMsg: "" });
+          } else if (event.type === "done") {
+            const binary = atob(event.data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            const blob = new Blob([bytes], { type: "application/zip" });
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = objUrl;
+            a.download = event.filename;
+            a.click();
+            URL.revokeObjectURL(objUrl);
+            setFilename(event.filename);
+            setStatus("done");
+          } else if (event.type === "error") {
+            throw new Error(event.message);
+          }
+        }
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Unknown error.");
       setStatus("error");
@@ -113,12 +147,27 @@ export default function Home() {
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
             </svg>
-            <div className="text-center">
-              <p className="font-medium">Scraping in progress…</p>
-              <p className="text-gray-400 text-sm mt-1">
-                Crawling sitemap and extracting text from each page.
-                <br />This may take up to a minute for large sites.
-              </p>
+
+            <div className="w-full text-center">
+              {progress.total > 0 ? (
+                <>
+                  <p className="font-medium tabular-nums">
+                    Scraping page {progress.current} of {progress.total}
+                  </p>
+                  {/* Progress bar */}
+                  <div className="mt-3 w-full bg-gray-800 rounded-full h-1.5">
+                    <div
+                      className="bg-blue-500 h-1.5 rounded-full transition-all duration-200"
+                      style={{ width: `${Math.round((progress.current / progress.total) * 100)}%` }}
+                    />
+                  </div>
+                  <p className="mt-2 text-gray-500 text-xs truncate max-w-xs mx-auto" title={progress.url}>
+                    {progress.url}
+                  </p>
+                </>
+              ) : (
+                <p className="font-medium text-gray-300">{progress.statusMsg || "Connecting…"}</p>
+              )}
             </div>
           </div>
         )}

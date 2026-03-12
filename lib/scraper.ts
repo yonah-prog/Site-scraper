@@ -179,8 +179,11 @@ export function safeName(url: string, index: number): string {
 
 // ── Main orchestration (called by API route) ──────────────────────────────────
 
+export type ProgressCallback = (current: number, total: number, url: string) => void;
+
 export async function scrapeWebsite(
-  baseUrl: string
+  baseUrl: string,
+  onProgress?: ProgressCallback
 ): Promise<Array<{ filename: string; content: string; url: string }>> {
   let urls = await findSitemapUrls(baseUrl);
 
@@ -196,6 +199,8 @@ export async function scrapeWebsite(
 
   for (let i = 0; i < urls.length; i++) {
     const url = urls[i];
+    onProgress?.(i + 1, urls.length, url);
+
     const html = await fetchPage(url);
     if (!html) continue;
 
