@@ -180,21 +180,17 @@ export function safeName(url: string, index: number): string {
 // ── Main orchestration (called by API route) ──────────────────────────────────
 
 export async function scrapeWebsite(
-  baseUrl: string,
-  maxPages = 100
+  baseUrl: string
 ): Promise<Array<{ filename: string; content: string; url: string }>> {
   let urls = await findSitemapUrls(baseUrl);
 
   if (!urls.length) {
-    urls = await crawlFallback(baseUrl, maxPages);
+    urls = await crawlFallback(baseUrl);
   }
 
   if (!urls.length) {
     urls = [baseUrl];
   }
-
-  // Cap at maxPages
-  urls = urls.slice(0, maxPages);
 
   const results: Array<{ filename: string; content: string; url: string }> = [];
 

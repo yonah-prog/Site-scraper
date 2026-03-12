@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const pages = await scrapeWebsite(url, 100);
+    const pages = await scrapeWebsite(url);
 
     if (!pages.length) {
       return NextResponse.json(

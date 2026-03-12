@@ -147,7 +147,7 @@ export default function Home() {
       </div>
 
       <p className="mt-6 text-xs text-gray-600 text-center max-w-sm">
-        Respects sitemaps. Falls back to BFS crawling. Capped at 100 pages per run.
+        Respects sitemaps. Falls back to BFS crawling. No page limit.
       </p>
     </main>
   );
