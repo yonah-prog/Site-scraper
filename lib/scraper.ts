@@ -123,13 +123,13 @@ export async function findSitemapUrls(baseUrl: string): Promise<string[]> {
 
 // ── BFS crawler fallback ──────────────────────────────────────────────────────
 
-export async function crawlFallback(startUrl: string, maxPages = 100): Promise<string[]> {
+export async function crawlFallback(startUrl: string): Promise<string[]> {
   const baseDomain = new URL(startUrl).hostname;
   const visited = new Set<string>();
   const queue: string[] = [normalize(startUrl, startUrl)];
   const found: string[] = [];
 
-  while (queue.length && found.length < maxPages) {
+  while (queue.length) {
     const url = queue.shift()!;
     if (!url || visited.has(url)) continue;
     visited.add(url);
