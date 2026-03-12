@@ -62,10 +62,8 @@ export default function Home() {
           } else if (event.type === "progress") {
             setProgress({ current: event.current, total: event.total, url: event.url, statusMsg: "" });
           } else if (event.type === "done") {
-            const binary = atob(event.data);
-            const bytes = new Uint8Array(binary.length);
-            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-            const blob = new Blob([bytes], { type: "application/zip" });
+            const text = decodeURIComponent(escape(atob(event.data)));
+            const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
             const objUrl = URL.createObjectURL(blob);
             const a = document.createElement("a");
             a.href = objUrl;
@@ -98,7 +96,7 @@ export default function Home() {
       <div className="mb-10 text-center">
         <h1 className="text-4xl font-bold tracking-tight mb-2">Site Scraper</h1>
         <p className="text-gray-400 text-sm">
-          Enter a URL — we&apos;ll crawl the full site and download all text as a ZIP.
+          Enter a URL — we&apos;ll crawl the full site and download all text as a single file ready for AI.
         </p>
       </div>
 

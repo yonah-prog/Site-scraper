@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import JSZip from "jszip";
 import { scrapeWebsite } from "@/lib/scraper";
 
 export const maxDuration = 300;
@@ -58,20 +57,20 @@ export async function POST(request: NextRequest) {
         return;
       }
 
-      await send({ type: "status", message: "Building ZIP…" });
+      await send({ type: "status", message: "Combining content…" });
 
-      const zip = new JSZip();
-      for (const page of pages) {
-        zip.file(page.filename, page.content);
-      }
-      const index = pages.map((p, i) => `${i + 1}. ${p.url}  →  ${p.filename}`).join("\n");
-      zip.file("_index.txt", `Site: ${url}\nPages scraped: ${pages.length}\n\n${index}\n`);
+      const separator = "=".repeat(80);
+      const sections = pages.map(
+        (p) => `${separator}\nSOURCE: ${p.url}\n${separator}\n\n${p.content.split("\n").slice(2).join("\n").trim()}`
+      );
+      const header = `KNOWLEDGE BASE EXPORT\nSite: ${url}\nPages: ${pages.length}\nExported: ${new Date().toISOString()}\n\n`;
+      const combined = header + sections.join("\n\n\n");
 
-      const zipBase64 = await zip.generateAsync({ type: "base64", compression: "DEFLATE" });
       const domain = new URL(url).hostname.replace(/\./g, "-");
-      const filename = `${domain}-scraped.zip`;
+      const filename = `${domain}-knowledge-base.txt`;
+      const data = btoa(unescape(encodeURIComponent(combined)));
 
-      await send({ type: "done", filename, data: zipBase64 });
+      await send({ type: "done", filename, data });
     } catch (err) {
       console.error("Scrape error:", err);
       await send({ type: "error", message: "Something went wrong while scraping. Please try again." });
